@@ -3,27 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Swagger UI - ITP-WebMP API</title>
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@3/swagger-ui.css">
+    <title>ReDoc - ITP-WebMP API</title>
     <style>
-        html {
-            box-sizing: border-box;
-            overflow: -moz-scrollbars-vertical;
-            overflow-y: scroll;
-        }
-        *, *:before, *:after {
-            box-sizing: inherit;
-        }
         body {
             margin: 0;
             padding: 0;
-            background: #fafafa;
+            font-family: 'Segoe UI', 'Roboto', sans-serif;
         }
         .topbar {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            padding: 10px 0;
+            padding: 12px 0;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 100;
         }
         .topbar-nav {
             max-width: 1200px;
@@ -35,7 +28,6 @@
         }
         .topbar-title {
             color: white;
-            font-family: 'Roboto', sans-serif;
             font-size: 16px;
             font-weight: 600;
             text-decoration: none;
@@ -56,45 +48,38 @@
         .topbar-links a:hover {
             color: white;
         }
+        #redoc-container {
+            margin-top: 0;
+            min-height: 100vh;
+        }
     </style>
 </head>
 <body>
     <div class="topbar">
         <div class="topbar-nav">
             <a href="/" class="topbar-title">
-                <span>📘 ITP-WebMP API (v1.5)</span>
+                <span>📗 ITP-WebMP API (v1.5)</span>
             </a>
             <div class="topbar-links">
                 <a href="index.html">Home</a>
-                <a href="redoc.html">ReDoc</a>
+                <a href="swagger.html">Swagger UI</a>
                 <a href="https://github.com" target="_blank">GitHub</a>
             </div>
         </div>
     </div>
-    <div id="swagger-ui"></div>
-    <script src="https://unpkg.com/swagger-ui-dist@3/swagger-ui-bundle.js"></script>
-    <script src="https://unpkg.com/swagger-ui-dist@3/swagger-ui-standalone-preset.js"></script>
+    <div id="redoc-container"></div>
+    <script src="https://unpkg.com/redoc@latest/bundles/redoc.standalone.js"></script>
     <script>
-        window.onload = function() {
-            window.ui = SwaggerUIBundle({
-                url: "../openapi.yml",
-                dom_id: '#swagger-ui',
-                deepLinking: true,
-                presets: [
-                    SwaggerUIBundle.presets.apis,
-                    SwaggerUIStandalonePreset
-                ],
-                plugins: [
-                    SwaggerUIBundle.plugins.DownloadUrl
-                ],
-                layout: "StandaloneLayout"
-            });
-        };
+        // Initialize ReDoc after a small delay to ensure script is loaded
+        setTimeout(function() {
+            if (window.Redoc) {
+                window.Redoc.init('./openapi.yml', {
+                    scrollYOffset: 50
+                }, document.getElementById('redoc-container'));
+            } else {
+                console.error('ReDoc failed to load');
+            }
+        }, 500);
     </script>
-    <style>
-        .swagger-ui .topbar {
-            display: none;
-        }
-    </style>
 </body>
 </html>
