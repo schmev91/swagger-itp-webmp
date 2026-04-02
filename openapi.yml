@@ -1,0 +1,1871 @@
+openapi: 3.0.0
+info:
+  title: ITP-WebMP OpenAPI
+  description: >
+    Technical specification for operation management system covering 27 functional chapters.
+    All communications must use **HTTPS**.
+    
+    **Operational Notes:**
+    - **Coordinates:** All coordinates use the Japanese Geodetic System (degree format).
+    - **PV Counting:** Standard requests = 1 PV; TPMS requests = 2 PV (due to device IDs).
+    - **Rate Limiting:** Frequent continuous requests trigger HTTP 429 (Too Many Requests).
+    - **Video API:** 5-minute interval requirement between requests.
+    - **Distance Units:** Typically in 10m increments (e.g., 5222000 = 52,220 km).
+  version: "1.5"
+
+servers:
+  - url: https://{domain_name}/
+    variables:
+      domain_name:
+        default: api-service.transtron.fujitsu.com
+        description: Service domain provided by the administrator.
+
+components:
+  securitySchemes:
+    OAuth2:
+      type: oauth2
+      description: "**2-legged OAuth2** authentication."
+      flows:
+        password:
+          tokenUrl: /oauth2/token
+          refreshUrl: /oauth2/token
+          scopes: {}
+
+  schemas:
+    CommonStatus:
+      type: object
+      properties:
+        code:
+          type: string
+          description: Status code (e.g., **AF00E0000** for success).
+          example: "AF00E0000"
+        message:
+          type: string
+          description: Human-readable status message.
+          example: "success"
+
+    OfficeInfo:
+      type: object
+      properties:
+        eigyousyoId:
+          type: integer
+        eigyousyoCode:
+          type: string
+          description: "8-digit code"
+        eigyousyoName:
+          type: string
+        manager:
+          type: string
+        address:
+          type: string
+        tel:
+          type: string
+        eMail:
+          type: string
+        hasUserOrVehicle:
+          type: boolean
+          description: "True if drivers or vehicles are assigned"
+        deletef:
+          type: integer
+          description: "0: Active, 1: Deleted"
+        highEigyousyoId:
+          type: integer
+          nullable: true
+
+    DriverInfo:
+      type: object
+      properties:
+        driverId:
+          type: integer
+        driverCode:
+          type: string
+          description: "8-digit code"
+        driverName:
+          type: string
+        branchId:
+          type: integer
+          description: "Internal branch affiliation ID"
+        email:
+          type: string
+        mobilePhone:
+          type: string
+        driverBirthday:
+          type: string
+          format: date-time
+        bloodType:
+          type: string
+        licenseDate:
+          type: string
+          format: date-time
+          description: "Selection/Appointment date"
+        isRunning:
+          type: boolean
+          description: "Current operation status"
+        agreeUseHealthInfo:
+          type: integer
+          description: "0: No, 1: Yes (e.g., blood pressure data)"
+
+    MatchingLoadUnloadRequest:
+      type: object
+      required: [startDate, endDate, loadInfo, unLoadInfo]
+      properties:
+        startDate:
+          type: string
+          example: "2021/04/26"
+          description: "yyyy/MM/dd. Max 1 month range"
+        endDate:
+          type: string
+          example: "2021/04/27"
+        loadInfo:
+          $ref: '#/components/schemas/LoadUnloadCriteria'
+        unLoadInfo:
+          $ref: '#/components/schemas/LoadUnloadCriteria'
+
+    LoadUnloadCriteria:
+      type: object
+      required: [startTime, endTime, latitude, longitude, range]
+      properties:
+        startTime:
+          type: string
+          example: "05:00:00"
+          description: "HH:mm:ss"
+        endTime:
+          type: string
+          example: "05:30:00"
+        latitude:
+          type: string
+          example: "35.123456"
+          description: "Degree format string"
+        longitude:
+          type: string
+          example: "139.123456"
+        range:
+          type: integer
+          example: 500
+          description: "Radius in meters"
+
+    MatchingLoadUnloadResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          type: object
+          properties:
+            loadAndUnloadMatch:
+              type: object
+              properties:
+                movementCount:
+                  type: integer
+                vehicleInfoList:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      vehicleCode:
+                        type: string
+                      vehicleName:
+                        type: string
+                      movementInfoList:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            dbId:
+                              type: integer
+                            roadKind:
+                              type: integer
+                              description: "1:Normal, 3:Highway"
+
+    WorkInfoResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          type: object
+          properties:
+            matchedWorkInfoList:
+              type: array
+              items:
+                type: object
+                properties:
+                  dbId:
+                    type: integer
+                  infoList:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        workKind:
+                          type: integer
+                          description: "1:Dep, 2:Load, 3:Unload, 4:Arr, 0:Other"
+                        latitude:
+                          type: string
+                        longitude:
+                          type: string
+                        datetime:
+                          type: string
+                          description: "yyyy-MM-dd HH:mm:ss"
+
+    VehicleDynamicRequest:
+      type: object
+      required: [loadFlg, eigyousyoCode, userId]
+      properties:
+        eigyousyoCode:
+          type: string
+        userId:
+          type: string
+        loadFlg:
+          type: string
+          example: "111011"
+          description: "6-digit binary data flag"
+        searchModel:
+          type: object
+          properties:
+            eigyousyoIdList:
+              type: array
+              items:
+                type: integer
+            groupIdList:
+              type: array
+              items:
+                type: integer
+
+    VehicleDynamicResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          type: object
+          properties:
+            vehicleListInfo:
+              type: array
+              items:
+                $ref: '#/components/schemas/VehicleDynamicDetail'
+
+    VehicleDynamicDetail:
+      type: object
+      properties:
+        vehicleId:
+          type: integer
+        vehicleCode:
+          type: string
+        vehicleName:
+          type: string
+        serialNumber:
+          type: integer
+        gpsLatitude:
+          type: string
+        gpsLongitude:
+          type: string
+        moveDirection:
+          type: integer
+          description: "0:N, 1:NE, 2:E, 3:SE, 4:S, 5:SW, 6:W, 7:NW"
+        workStatus:
+          type: integer
+          description: "Current activity ID"
+        workStatusName:
+          type: string
+        lastCommunicationTime:
+          type: string
+          format: date-time
+        speedOverFlag:
+          type: boolean
+        speedUpFlag:
+          type: boolean
+        speedDownFlag:
+          type: boolean
+        engineOverFlag:
+          type: boolean
+        longTimeDriveFlag:
+          type: boolean
+        sdCardCondition:
+          type: integer
+          enum: [0, 1]
+          description: "0:Open, 1:Closed"
+        cameraStatus:
+          type: integer
+          enum: [0, 1]
+          description: "0:Connected, 1:Disconnected"
+        tPMSPressureStatus:
+          type: integer
+          enum: [0, 1, 2]
+          description: "0:Normal, 1:Warning, 2:Caution"
+        battSocAve:
+          type: number
+          description: "EV current charge %"
+        lowSocFlag:
+          type: integer
+          description: "1: Low Battery Alert"
+        dtcChargeError:
+          type: integer
+          description: "1: Charging Error"
+        tPF1:
+          type: integer
+          description: "Tire 1 Pressure Status"
+        tTF1:
+          type: integer
+          description: "Tire 1 Temperature Status"
+
+    VehicleCodeListRequest:
+      type: object
+      required: [vehicleCodeList]
+      properties:
+        vehicleCodeList:
+          type: array
+          items:
+            type: string
+            description: "8-digit vehicle code"
+            example: "00000001"
+          description: "List of vehicle codes to retrieve information for."
+
+    DailyMovementResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          type: object
+          properties:
+            lastestDate:
+              type: string
+            movementBasicInfo:
+              type: array
+              items:
+                $ref: '#/components/schemas/MovementBasicInfo'
+
+    NewMovementResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          type: object
+          properties:
+            totalCount:
+              type: integer
+            count:
+              type: integer
+            offset:
+              type: integer
+            newMovementInfo:
+              type: array
+              items:
+                type: object
+                properties:
+                  movementBasicInfo:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MovementBasicInfo'
+
+    MovementBasicInfo:
+      type: object
+      properties:
+        dbId:
+          type: integer
+          description: "Unique Operation/Daily Report ID"
+        dailyReportKind:
+          type: integer
+          description: "0:Completed, 1:Manual, 2:Ongoing"
+        driverCode:
+          type: string
+        driverName:
+          type: string
+        vehicleCode:
+          type: string
+        vehicleName:
+          type: string
+        movementStartTime:
+          type: string
+          format: date-time
+        movementEndTime:
+          type: string
+          format: date-time
+        transferKindDisp:
+          type: string
+          description: "e.g., Departure-Arrival"
+
+    MaintenanceModelResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          $ref: '#/components/schemas/MaintenanceModelResults'
+
+    MaintenanceModelResults:
+      type: object
+      properties:
+        config:
+          $ref: '#/components/schemas/DailyReportConfig'
+        movementDetail:
+          $ref: '#/components/schemas/MovementDetail'
+        movementStart:
+          $ref: '#/components/schemas/WorkRecordItem'
+        movementEnd:
+          $ref: '#/components/schemas/WorkRecordItem'
+        workDetailList:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkRecordItem'
+        violationDetailList:
+          type: array
+          items:
+            $ref: '#/components/schemas/ViolationItem'
+        opinionModel:
+          $ref: '#/components/schemas/OpinionModel'
+        recordColorDic:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Map of HEX colors by record code"
+        commentable:
+          type: boolean
+          example: true
+        engineRevDisplayFlag:
+          type: integer
+        routeType:
+          type: boolean
+          description: "Route function status"
+
+    DailyReportConfig:
+      type: object
+      properties:
+        busFunctionFlag:
+          type: integer
+          description: "0: Not used, 1: Used"
+        checkMode:
+          type: integer
+          description: "0: No end-of-work inspection, 1: Has inspection"
+        colorSetting:
+          type: object
+          additionalProperties:
+            type: string
+            description: "Decimal color codes"
+        roadNameList:
+          type: array
+          items:
+            type: string
+          example: ["一般道", "市街地", "高速道", "専用道"]
+
+    MovementDetail:
+      type: object
+      properties:
+        dbId:
+          type: integer
+        emptyDistance:
+          type: integer
+          description: "10m units"
+        emptyDuration:
+          type: integer
+          description: "seconds"
+        loadedDistance:
+          type: integer
+          description: "10m units"
+        loadedDuration:
+          type: integer
+          description: "seconds"
+        workDuration:
+          type: integer
+          description: "Total uptime (s)"
+        powerComsumption:
+          type: number
+          description: "kWh for EVs"
+
+    WorkRecordItem:
+      type: object
+      properties:
+        no:
+          type: integer
+        recordCode:
+          type: string
+          description: "Internal code (e.g., A100: Departure, A200: Arrival)"
+        recordName:
+          type: string
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+        startDistance:
+          type: integer
+          description: "10m units"
+        startLatitude:
+          type: string
+          description: "Degree-minute-second format"
+        startLongitude:
+          type: string
+        startPlaceName:
+          type: string
+        loadingKind:
+          type: integer
+          enum: [1, 2, 3]
+          description: "1:Empty, 2:Loaded, 3:Forwarding"
+        battSocAve:
+          type: string
+          description: "EV battery %"
+        comment1:
+          type: string
+        remarks1:
+          type: string
+          description: "Specified start time"
+        movementId:
+          type: integer
+          default: 0
+        deliveryId:
+          type: integer
+          default: 0
+        recoveryFlag:
+          type: integer
+          default: 0
+
+    OpinionModel:
+      type: object
+      properties:
+        note1:
+          type: string
+          description: "Reflections 1"
+        view1:
+          type: string
+          description: "Findings 1"
+        commentTitle1:
+          type: string
+          description: "Custom label"
+        commentLine1:
+          type: string
+          description: "Comment text line 1"
+
+    StandardError:
+      type: object
+      properties:
+        status:
+          type: object
+          properties:
+            code:
+              type: string
+              enum: ["AF00E0001", "AF00E0003", "AF00E0005", "AF00E0007", "AF00E0013"]
+              example: "AF00E0003"
+            message:
+              type: string
+              example: "Specified parameter is invalid."
+        results:
+          type: object
+          nullable: true
+
+    ViolationRecordCode:
+      type: string
+      description: >
+        Identifies the specific safety or operational violation:
+        - F120: Rapid Acceleration (急発進)
+        - F128: Sudden Deceleration/Braking (急減速)
+        - F130: Sudden Steering/Sharp Turn (急旋回)
+        - F140: Long-time Idling (長時間アイドリング)
+        - F150: Speeding - Highway (速度超過 - 高速)
+        - F170: Temperature 1 Abnormality (温度1異常)
+        - F180: Long-time Continuous Driving (長時間連続運転)
+      example: "F128"
+
+    ViolationDetailMetadata:
+      type: object
+      description: Explains the contents of data1-data4 based on the recordCode.
+      properties:
+        data1:
+          type: integer
+          description: "For F170: Temperature threshold value (Celsius). For F128: Deceleration speed."
+        data2:
+          type: integer
+          description: "For F170: Actual recorded temperature at time of alert."
+        data3:
+          type: integer
+          description: "Additional context (e.g., duration or secondary sensor value)."
+
+    WorkStatusEnum:
+      type: integer
+      description: >
+        Mapping for vehicle activity IDs:
+        - 0: None / Finished
+        - 1: Departure (出庫)
+        - 2: Arrival/Return (帰庫)
+        - 3: Rest (休息)
+        - 4: Loading (荷積)
+        - 5: Unloading (荷卸)
+        - 13: Running (走行中)
+      enum: [0, 1, 2, 3, 4, 5, 13]
+
+    ViolationDetailResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ViolationItem'
+
+    ViolationItem:
+      type: object
+      properties:
+        no:
+          type: integer
+          description: "Sequential record number"
+        recordcode:
+          type: string
+          description: "Violation code (e.g., F128 for Deceleration)"
+        recordname:
+          type: string
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+        violationDuration:
+          type: string
+          description: "h:mm:ss"
+        startPlaceName:
+          type: string
+        data1:
+          type: integer
+          description: "Violation-specific data value"
+
+    SensorDataResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          type: object
+          properties:
+            totalCount:
+              type: integer
+            count:
+              type: integer
+            sensorDataList:
+              type: array
+              items:
+                $ref: '#/components/schemas/SensorDataItem'
+            fileUrl:
+              type: string
+              description: "URL for CSV download if format=csv"
+
+    SensorDataItem:
+      type: object
+      properties:
+        time:
+          type: string
+          description: "yyyy/MM/dd HH:mm:ss.SSS"
+        speed:
+          type: number
+          description: "km/h"
+        latitude:
+          type: string
+        longitude:
+          type: string
+        engine:
+          type: integer
+          description: "rpm"
+        gyro:
+          type: number
+          description: "deg/s"
+        g1:
+          type: number
+          description: "Lateral G"
+        g2:
+          type: number
+          description: "Front/Back G"
+        g3:
+          type: number
+          description: "Up/Down G"
+
+    VideoDataRequest:
+      type: object
+      required: [vehicleCode, reqTime]
+      properties:
+        vehicleCode:
+          type: string
+        reqTime:
+          type: string
+          format: date-time
+        combineVideosFlag:
+          type: boolean
+          default: false
+        sensorDataFlag:
+          type: boolean
+          default: false
+
+    VideoDataResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              fileUrl:
+                type: string
+              sendStatus:
+                type: integer
+                description: "0:Requesting, 11:Complete, 15:No Data"
+              sensorData:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SensorDataItem'
+
+    SwitchDataResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          type: object
+          properties:
+            recordInfoList:
+              type: array
+              items:
+                type: object
+                properties:
+                  recordCode:
+                    type: string
+                    description: "e.g., F19E: Reverse ON"
+                  time:
+                    type: string
+
+    TraceRequest:
+      type: object
+      required: [userId, eigyousyoCode, vehicleModel]
+      properties:
+        userId:
+          type: string
+        eigyousyoCode:
+          type: string
+        vehicleModel:
+          type: object
+          required: [vehicleId, vehicleCode, startTime, endTime]
+          properties:
+            vehicleId:
+              type: integer
+            vehicleCode:
+              type: string
+            startTime:
+              type: string
+            endTime:
+              type: string
+
+    TraceResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          type: object
+          properties:
+            traceDisplayModel:
+              type: object
+              properties:
+                colorList:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      carStatusCode:
+                        type: integer
+                      color:
+                        type: integer
+                        description: "Vehicle icon decimal color"
+                roadColor:
+                  type: object
+                  properties:
+                    hWay1Color:
+                      type: string
+                      example: "4278248192"
+                    road1Color:
+                      type: string
+                      example: "4278255615"
+            traceRecordList:
+              type: array
+              items:
+                $ref: '#/components/schemas/TracePointDetail'
+            traceDetailList:
+              type: array
+              items:
+                $ref: '#/components/schemas/TracePointDetail'
+
+    TracePointDetail:
+      type: object
+      description: High-resolution data point for a movement trace.
+      properties:
+        dbId:
+          type: integer
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+        workCode:
+          type: string
+          description: "Record code for the activity or violation"
+        workName:
+          type: string
+        latitude:
+          type: string
+        longitude:
+          type: string
+        speed:
+          type: integer
+          description: "km/h"
+        allDistance:
+          type: number
+          description: "Odometer in km"
+        latitudeBefore10s:
+          type: integer
+          description: "Offset in 0.1s units for path rendering"
+        latitudeBefore20s:
+          type: integer
+        longitudeBefore10s:
+          type: integer
+        longitudeBefore20s:
+          type: integer
+        inDangerousArea:
+          type: boolean
+          description: "True if point is within a geofenced hazard zone"
+
+    IndividualOrderRequest:
+      type: object
+      required: [eigyousyoBranchList, startDate, endDate, avgSelect, totalSelect]
+      properties:
+        startDate:
+          type: string
+          example: "2020/12/13 00:00:00"
+        endDate:
+          type: string
+          example: "2021/01/12 23:59:59"
+        avgSelect:
+          type: boolean
+          description: "Include average rankings"
+        totalSelect:
+          type: boolean
+          description: "Include total accumulation rankings"
+        eigyousyoBranchList:
+          type: array
+          items:
+            type: object
+            required: [eigyousyoId, eigyousyoCode, eigyousyoName, branchIds]
+            properties:
+              eigyousyoId:
+                type: integer
+              eigyousyoCode:
+                type: string
+              eigyousyoName:
+                type: string
+              branchIds:
+                type: array
+                items:
+                  type: integer
+
+    IndividualOrderResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              bodyData:
+                type: array
+                items:
+                  type: object
+                  description: "Average performance data"
+              bodyTotalData:
+                type: array
+                items:
+                  type: object
+                  description: "Accumulated performance data"
+
+    SafetyInfoRequest:
+      type: object
+      required: [safetyInfoPar]
+      properties:
+        safetyInfoPar:
+          type: object
+          required: [dbId, movementStartTime, roadNameList]
+          properties:
+            dbId:
+              type: integer
+            driverId:
+              type: integer
+            vehicleId:
+              type: integer
+            movementStartTime:
+              type: string
+              format: date-time
+            roadNameList:
+              type: array
+              items:
+                type: string
+              minItems: 4
+              maxItems: 4
+              example: ["Normal Road", "Urban Road", "Highway", "Special Road"]
+
+    SafetyInfoResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          type: object
+          properties:
+            rank:
+              type: string
+              enum: [A, B, C, D, E]
+            totalScore:
+              type: integer
+            svgsString:
+              type: string
+              description: "SVG graphical data string for charts"
+            eSValueModel:
+              type: object
+              properties:
+                eSTotalResultPoint:
+                  type: string
+
+    FeeResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          type: object
+          properties:
+            fuelFeeList:
+              type: array
+              items:
+                type: object
+                properties:
+                  amount:
+                    type: integer
+                    description: "10ml units"
+                  fee:
+                    type: integer
+                  recordCode:
+                    type: string
+                    description: "C100: Fuel, C200: Oil"
+            tollFeeList:
+              type: array
+              items:
+                type: object
+                properties:
+                  entranceIcName:
+                    type: string
+                  exitIcName:
+                    type: string
+                  toll:
+                    type: integer
+
+    BSTimeChartResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          type: object
+          properties:
+            recordCount:
+              type: integer
+            resultList:
+              type: array
+              items:
+                type: object
+                properties:
+                  dateT:
+                    type: string
+                    format: date-time
+                  speed:
+                    type: integer
+                    description: "km/h"
+                  engineRevAvg:
+                    type: integer
+                    description: "rpm"
+                  analog1Avg:
+                    type: number
+                    description: "Celsius"
+
+    JudgmentSettingResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          type: object
+          properties:
+            vehicleGroupSettingDataList:
+              type: array
+              items:
+                type: object
+                properties:
+                  groupID:
+                    type: integer
+                  autoRunJudgeDistance:
+                    type: integer
+                    description: "m. Range 10-3000"
+                  speedOverValue1R1:
+                    type: integer
+                    description: "General Road Speed Limit"
+                  engineRevOverH1:
+                    type: integer
+                    description: "Highway Empty RPM Threshold"
+                  temperature1Least:
+                    type: integer
+                    description: "Min Temp Celsius"
+            roadName:
+              type: object
+              properties:
+                roadName1:
+                  type: string
+                  default: "一般道"
+                roadName2:
+                  type: string
+                  default: "市街地"
+
+    SafetyEconomySettingResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          type: object
+          properties:
+            economyBaseSettingBizModel:
+              type: object
+              description: "Deduction standards for RPM/Idling"
+            estimateBaseSettingBizModel:
+              type: object
+              description: "Rank thresholds (A-E)"
+
+    MessageRequest:
+      type: object
+      required: [eigyousyoCode, saveMessageModel]
+      properties:
+        eigyousyoCode:
+          type: string
+        groupNameList:
+          type: array
+          items:
+            type: string
+        saveMessageModel:
+          type: object
+          required: [messageList]
+          properties:
+            messageList:
+              type: array
+              items:
+                type: object
+                required: [messageKind, messageType, vehicleMessageList]
+                properties:
+                  messageKind:
+                    type: integer
+                    enum: [1, 2, 3, 4]
+                    description: "1:No reply, 2:Reply req, 3:Numeric, 4:Navi"
+                  messageTitle:
+                    type: string
+                    maxLength: 29
+                  message1:
+                    type: string
+                    maxLength: 29
+                    description: "29 full-width characters max"
+                  messageType:
+                    type: integer
+                    enum: [1, 3]
+                    description: "1:Immediate, 3:Scheduled"
+                  messagePosttime:
+                    type: string
+                    description: "Required for type 3"
+                  vehicleMessageList:
+                    type: array
+                    items:
+                      type: object
+                      required: [vehicleCode]
+                      properties:
+                        vehicleId:
+                          type: integer
+                        vehicleCode:
+                          type: string
+
+    MessageResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              vehicleCode:
+                type: string
+              vehicleMessageId:
+                type: integer
+
+    CSVOutputRequest:
+      type: object
+      required: [dataRange, isDayOutput]
+      properties:
+        dataRange:
+          type: array
+          items:
+            type: string
+          minItems: 2
+          maxItems: 2
+          example: ["2022/06/13 00:00:00", "2022/07/12 00:00:00"]
+        isDayOutput:
+          type: integer
+          enum: [0, 1]
+          description: "0:Monthly, 1:Daily"
+        registrationFlags:
+          type: array
+          items:
+            type: integer
+          description: "1:Office, 2:Driver, 4:Group, 8:Vehicle, 16:Shipper, 32:Place, 64:Goods, 128:Route, 256:Vendor"
+        totalFlags:
+          type: integer
+          description: "Sum of desired data bitmasks"
+        showOperationDataFlag:
+          type: boolean
+          default: false
+
+    CSVOutputResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CommonStatus'
+        results:
+          type: array
+          items:
+            type: string
+          description: "Result usually contains the fileUrl download link"
+
+paths:
+  /oauth2/token:
+    post:
+      tags: [Authentication]
+      summary: Obtain or Refresh Access Token
+      description: Requests a token using **client_id** and **client_secret**.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [grant_type, client_id, client_secret]
+              properties:
+                grant_type:
+                  type: string
+                  enum: [password, refresh_token]
+                  description: Use 'password' for login or 'refresh_token' to extend validity.
+                username:
+                  type: string
+                  description: "API User ID"
+                password:
+                  type: string
+                  description: "API Password"
+                client_id:
+                  type: string
+                  description: "Issued per registered service"
+                client_secret:
+                  type: string
+                  description: "Private secret key"
+                refresh_token:
+                  type: string
+                  description: "Required for grant_type refresh_token"
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+                  expires_in:
+                    type: integer
+                    description: "Validity in seconds"
+                  refresh_token:
+                    type: string
+                  token_type:
+                    type: string
+                    example: "Bearer"
+        '400':
+          description: Invalid Parameter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardError'
+        '401':
+          description: Invalid Access Token
+
+  /openapi/v1/eigyousyo/info:
+    get:
+      tags: [Master Data]
+      summary: Get Business Office Information
+      description: Retrieves office details; no parameters are mandatory for global search.
+      security: [{ OAuth2: [] }]
+      parameters:
+        - name: eigyousyoCode
+          in: query
+          schema:
+            type: string
+          description: "8-digit office code"
+        - name: eigyousyoId
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    $ref: '#/components/schemas/CommonStatus'
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OfficeInfo'
+
+  /openapi/v1/driver/info:
+    get:
+      tags: [Master Data]
+      summary: Get Driver Information
+      description: >
+        Retrieves detailed driver profiles. 
+        **One of office code or ID is mandatory**.
+      security: [{ OAuth2: [] }]
+      parameters:
+        - name: eigyousyoCode
+          in: query
+          schema:
+            type: string
+        - name: eigyousyoId
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    $ref: '#/components/schemas/CommonStatus'
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DriverInfo'
+
+  /openapi/v1/vehicle/matchingLoadAndUnload:
+    post:
+      tags: [Vehicle Status & Dynamics]
+      summary: Search Vehicle Location by Loading/Unloading Matching
+      description: >
+        Retrieves vehicles that have both loading and unloading activities within specified time and area ranges.
+        Time range between start/end must be ≤ 180 mins.
+      security: [{ OAuth2: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MatchingLoadUnloadRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchingLoadUnloadResponse'
+
+  /openapi/v1/vehicle/workInfo:
+    post:
+      tags: [Vehicle Status & Dynamics]
+      summary: Get Work Location Information
+      description: Retrieves departure, loading, unloading, and arrival coordinates for specific daily report IDs.
+      security: [{ OAuth2: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dbIdList]
+              properties:
+                dbIdList:
+                  type: array
+                  items:
+                    type: integer
+                  description: "List of Daily Report (Operation) IDs"
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkInfoResponse'
+
+  /openapi/v1/dynamic/vehicle:
+    post:
+      tags: [Vehicle Status & Dynamics]
+      summary: Get Real-time Vehicle Dynamics
+      description: Retrieves real-time GPS, status, and alerts based on office or group filters.
+      security: [{ OAuth2: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleDynamicRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleDynamicResponse'
+
+  /openapi/v1/dynamic/serial:
+    get:
+      tags: [Vehicle Status & Dynamics]
+      summary: Get Vehicle IDs by Terminal Serial Number
+      description: Maps a 10-digit hardware serial number to internal vehicle and office IDs.
+      security: [{ OAuth2: [] }]
+      parameters:
+        - name: serial
+          in: query
+          required: true
+          schema:
+            type: integer
+          description: "10-digit terminal serial number"
+        - name: companyCode
+          in: query
+          schema:
+            type: string
+          description: "8-digit company code"
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    $ref: '#/components/schemas/CommonStatus'
+                  results:
+                    type: object
+                    properties:
+                      vehicleId:
+                        type: integer
+                      vehicleCode:
+                        type: string
+                      eigyousyoId:
+                        type: integer
+                      eigyousyoCode:
+                        type: string
+
+  /openapi/v1/dynamic/vehiclelist:
+    post:
+      tags: [Vehicle Status & Dynamics]
+      summary: Get Dynamics for Multiple Specific Vehicles
+      description: Retrieves real-time status, GPS, and sensor data for a specified list of vehicle codes.
+      security: [{ OAuth2: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleCodeListRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleDynamicResponse'
+        '400':
+          description: Invalid Parameter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardError'
+
+  /openapi/v1/dailyreport/movement:
+    get:
+      tags: [Operational Logs & Reports]
+      summary: Get Basic Operation Movement Info
+      description: Retrieves movement records for a specific office on a given date.
+      security: [{ OAuth2: [] }]
+      parameters:
+        - name: eigyousyoId
+          in: query
+          schema:
+            type: integer
+          description: "Office ID. Required if Code is not provided"
+        - name: eigyousyoCode
+          in: query
+          schema:
+            type: string
+          description: "8-digit Office Code"
+        - name: IncludeRunning
+          in: query
+          schema:
+            type: boolean
+            default: false
+          description: "True to include ongoing trips"
+        - name: driverFlg
+          in: query
+          schema:
+            type: boolean
+            default: true
+          description: "Search by Driver affiliation (true) or Vehicle (false)"
+        - name: specifiedDateStr
+          in: query
+          schema:
+            type: string
+            format: date
+          description: "Target date (yyyy/MM/dd)"
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyMovementResponse'
+
+  /openapi/v1/dailyreport/newmovement:
+    get:
+      tags: [Operational Logs & Reports]
+      summary: Get Movement Info After Specified Timestamp
+      description: Fetches operations occurring after a specific time, supporting pagination.
+      security: [{ OAuth2: [] }]
+      parameters:
+        - name: specifiedTime
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+          description: "ISO8601 or yyyy/MM/dd HH:mm:ss"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 100
+            maximum: 1000
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewMovementResponse'
+
+  /openapi/v1/dailyreport/maintenancemodel:
+    get:
+      tags: [Operational Logs & Reports]
+      summary: Get Detailed Daily Report Data
+      description: Retrieves exhaustive operational details for a specific operation ID.
+      security: [{ OAuth2: [] }]
+      parameters:
+        - name: dbId
+          in: query
+          required: true
+          schema:
+            type: integer
+          description: "Target Operation ID"
+        - name: eigyousyoCode
+          in: query
+          schema:
+            type: string
+        - name: driverId
+          in: query
+          schema:
+            type: integer
+          description: "Mandatory if driverCode is missing"
+        - name: hasRoutePermission
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceModelResponse'
+
+  /openapi/v1/dailyreport/violationdetail:
+    get:
+      tags: [Operational Logs & Reports]
+      summary: Get Detailed Violation Logs
+      description: Retrieves specific violation events (e.g., sudden braking, speeding) for a trip.
+      security: [{ OAuth2: [] }]
+      parameters:
+        - name: dbId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: runningDailyReport
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViolationDetailResponse'
+
+  /openapi/v1/vehicle/sensorData:
+    get:
+      tags: [Specialized Data Tracking]
+      summary: Get Sensor Data from Terminal
+      description: Retrieves raw GPS, speed, and G-force data from the in-vehicle terminal.
+      security: [{ OAuth2: [] }]
+      parameters:
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [json, csv]
+            default: json
+        - name: vehicleCode
+          in: query
+          schema:
+            type: integer
+        - name: startTime
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: "ISO8601 format"
+        - name: endTime
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: dbId
+          in: query
+          schema:
+            type: integer
+          description: "Priority over vehicleCode and time"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 7200
+            maximum: 172800
+            default: 7200
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SensorDataResponse'
+
+  /openapi/v1/video/videoData:
+    post:
+      tags: [Specialized Data Tracking]
+      summary: Get Video Data from Drive Recorder
+      description: Requests video clips and associated sensor data for a specific vehicle and time.
+      security: [{ OAuth2: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VideoDataRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VideoDataResponse'
+
+  /openapi/v1/vehicle/switchData:
+    get:
+      tags: [Specialized Data Tracking]
+      summary: Get Switch Data (Blinkers/Reverse)
+      description: Retrieves binary switch status records like reverse gear and blinker activation.
+      security: [{ OAuth2: [] }]
+      parameters:
+        - name: vehicleCode
+          in: query
+          schema:
+            type: integer
+        - name: startTime
+          in: query
+          schema:
+            type: string
+        - name: endTime
+          in: query
+          schema:
+            type: string
+        - name: dbId
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SwitchDataResponse'
+
+  /openapi/v1/dynamic/trace:
+    post:
+      tags: [Specialized Data Tracking]
+      summary: Get Trajectory (Trace) Data
+      description: Retrieves exhaustive movement traces including work events and violation coordinates.
+      security: [{ OAuth2: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TraceRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TraceResponse'
+
+  /openapi/v1/results/individualorder:
+    post:
+      tags: [Safety & Performance]
+      summary: Get Individual Safety Driving Rankings
+      description: Retrieves safety and economy ranking data for drivers within specified offices and dates.
+      security: [{ OAuth2: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IndividualOrderRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndividualOrderResponse'
+
+  /openapi/v1/dailyreport/safetyinfo:
+    post:
+      tags: [Safety & Performance]
+      summary: Get Safety Information Summary
+      description: Retrieves comprehensive safety evaluations, including the A-E rank and E&S indices.
+      security: [{ OAuth2: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafetyInfoRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyInfoResponse'
+
+  /openapi/v1/dailyreport/fee:
+    get:
+      tags: [Safety & Performance]
+      summary: Get Expense and Toll Information
+      description: Retrieves fuel, oil, and highway toll expenses for a specific operation ID.
+      security: [{ OAuth2: [] }]
+      parameters:
+        - name: dbId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: driverId
+          in: query
+          schema:
+            type: integer
+          description: "Mandatory if driverCode is not provided"
+        - name: driverCode
+          in: query
+          schema:
+            type: string
+        - name: eigyousyoCode
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeeResponse'
+
+  /openapi/v1/dailyreport/bstimechart:
+    get:
+      tags: [Safety & Performance]
+      summary: Get Operational Temporal Records (Chart Data)
+      description: >
+        Retrieves minute-by-minute temporal data (speed, engine RPM, temperature) for a specific vehicle or operation.
+        Requires dbId OR (vehicleId + startDate + endDate).
+      security: [{ OAuth2: [] }]
+      parameters:
+        - name: dbId
+          in: query
+          schema:
+            type: integer
+        - name: vehicleId
+          in: query
+          schema:
+            type: integer
+        - name: startDate
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: "yyyy/MM/dd HH:mm:ss. Max range 1 week"
+        - name: endDate
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: includeOnGoing
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BSTimeChartResponse'
+
+  /openapi/v1/setting/judgementsetting:
+    get:
+      tags: [System Settings & Utilities]
+      summary: Get Judgment Condition Settings
+      description: Retrieves alert thresholds (speed, RPM, etc.) for a specific office.
+      security: [{ OAuth2: [] }]
+      parameters:
+        - name: eigyousyoId
+          in: query
+          schema:
+            type: integer
+        - name: eigyousyoCode
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JudgmentSettingResponse'
+
+  /openapi/v1/setting/safetyeconomyValidation:
+    get:
+      tags: [System Settings & Utilities]
+      summary: Get Safety Management Information Settings
+      description: Retrieves scoring criteria for driver evaluations.
+      security: [{ OAuth2: [] }]
+      parameters:
+        - name: eigyousyoId
+          in: query
+          schema:
+            type: integer
+        - name: eigyousyoCode
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyEconomySettingResponse'
+
+  /openapi/v1/dynamic/message:
+    post:
+      tags: [System Settings & Utilities]
+      summary: Send Message to Vehicle
+      description: Sends text instructions or navigation coordinates to in-vehicle terminals.
+      security: [{ OAuth2: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+
+  /openapi/v1/csv/dataoutput:
+    post:
+      tags: [System Settings & Utilities]
+      summary: Export Performance Data to CSV
+      description: Triggers CSV generation for master data and performance records.
+      security: [{ OAuth2: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CSVOutputRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CSVOutputResponse'

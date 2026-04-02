@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ReDoc - ITP-WebMP API</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', 'Roboto', sans-serif;
+        }
+        .topbar {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 12px 0;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .topbar-nav {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .topbar-title {
+            color: white;
+            font-size: 16px;
+            font-weight: 600;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .topbar-links {
+            display: flex;
+            gap: 20px;
+        }
+        .topbar-links a {
+            color: rgba(255, 255, 255, 0.9);
+            text-decoration: none;
+            font-size: 13px;
+            transition: color 0.3s;
+        }
+        .topbar-links a:hover {
+            color: white;
+        }
+        #redoc-container {
+            margin-top: 0;
+            min-height: 100vh;
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <div class="topbar-nav">
+            <a href="/" class="topbar-title">
+                <span>📗 ITP-WebMP API (v1.5)</span>
+            </a>
+            <div class="topbar-links">
+                <a href="index.html">Home</a>
+                <a href="swagger.html">Swagger UI</a>
+                <a href="https://github.com" target="_blank">GitHub</a>
+            </div>
+        </div>
+    </div>
+    <div id="redoc-container"></div>
+    <script src="https://unpkg.com/redoc@latest/bundles/redoc.standalone.js"></script>
+    <script>
+        // Initialize ReDoc after a small delay to ensure script is loaded
+        setTimeout(function() {
+            if (window.Redoc) {
+                window.Redoc.init('../openapi.yml', {
+                    scrollYOffset: 50
+                }, document.getElementById('redoc-container'));
+            } else {
+                console.error('ReDoc failed to load');
+            }
+        }, 500);
+    </script>
+</body>
+</html>
